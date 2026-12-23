@@ -1,43 +1,33 @@
 // components/CityCard.tsx
-interface CityCardProps {
-  name: string;
-  country: string;
-  temp: number;
-  icon: string;
-  condition: string;
-  isIranian?: boolean;
+"use client";
+
+import { type City } from "@/lib/cities";
+import WeatherIcon from "./WeatherIcon";
+
+interface Props {
+  city: City;
+  onSelect: (city: City) => void;
 }
 
-export default function CityCard({
-  name,
-  country,
-  temp,
-  icon,
-  condition,
-  isIranian,
-}: CityCardProps) {
+export default function CityCard({ city, onSelect }: Props) {
   return (
-    <div className="group rounded-2xl bg-slate-800/60 border border-slate-700/50 p-4 hover:bg-gradient-to-br hover:from-sky-500/10 hover:to-blue-600/10 hover:border-sky-500/40 transition-all cursor-pointer hover:-translate-y-1">
-      <div className="flex items-start justify-between mb-3">
+    <button
+      onClick={() => onSelect(city)}
+      className="group text-right w-full rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] hover:border-sky-400/30 p-5 transition-all hover:-translate-y-0.5"
+    >
+      <div className="flex items-start justify-between mb-4">
         <div>
-          <h4 className="font-bold text-white flex items-center gap-2">
-            {name}
-            {isIranian && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-green-500/20 text-green-300">
-                ایران
-              </span>
-            )}
-          </h4>
-          <p className="text-xs text-slate-400">{country}</p>
+          <h4 className="font-medium text-slate-100">{city.name}</h4>
+          <p className="text-xs text-slate-500 mt-0.5">{city.country}</p>
         </div>
-        <div className="text-3xl group-hover:scale-110 transition-transform">
-          {icon}
+        <div className="text-sky-300/80 group-hover:text-sky-300 transition">
+          <WeatherIcon condition={city.condition} className="w-8 h-8" />
         </div>
       </div>
       <div className="flex items-end justify-between">
-        <span className="text-3xl font-black text-white">{temp}°</span>
-        <span className="text-xs text-slate-300">{condition}</span>
+        <span className="text-3xl font-light text-white">{city.temp}°</span>
+        <span className="text-xs text-slate-500">{city.conditionText}</span>
       </div>
-    </div>
+    </button>
   );
 }
