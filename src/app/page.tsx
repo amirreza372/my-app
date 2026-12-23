@@ -7,8 +7,10 @@ import SearchBar from "@/components/SearchBar";
 import CurrentWeather from "@/components/CurrentWeather";
 import ForecastChart from "@/components/ForecastChart";
 import CityCard from "@/components/CityCard";
+import WeatherEffects from "@/components/WeatherEffects";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { CITIES, type City } from "@/lib/cities";
-import { fetchOfficialWeather, type OfficialWeather } from "@/lib/weatherApi";
+import { fetchOfficialWeather, type OfficialWeather, codeToCondition } from "@/lib/weatherApi";
 
 export default function HomePage() {
   const [selected, setSelected] = useState<City>(
@@ -16,7 +18,13 @@ export default function HomePage() {
   );
   const [official, setOfficial] = useState<OfficialWeather | null>(null);
   const [loading, setLoading] = useState(false);
+  const [transitionKey, setTransitionKey] = useState(0);
   const forecastRef = useRef<HTMLElement>(null);
+
+  // وضعیت فعلی هوا برای پس‌زمینه
+  const currentCondition = official
+    ? codeToCondition(official.code).condition
+    : selected.condition;
 
   useEffect(() => {
     let cancelled = false;
@@ -27,6 +35,7 @@ export default function HomePage() {
       if (!cancelled) {
         setOfficial(data);
         setLoading(false);
+        setTransitionKey((k) => k + 1);
       }
     });
 
@@ -36,8 +45,8 @@ export default function HomePage() {
   }, [selected]);
 
   const handleSelect = (city: City) => {
+    if (city.id === selected.id) return;
     setSelected(city);
-    // اسکرول نرم به بخش نمودار
     setTimeout(() => {
       forecastRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 100);
@@ -46,23 +55,14 @@ export default function HomePage() {
   const iranCities = CITIES.filter((c) => c.isIran);
   const worldCities = CITIES.filter((c) => !c.isIran);
 
+  // Scroll reveal برای بخش‌ها
+  const iranSection = useScrollReveal<HTMLElement>();
+  const worldSection = useScrollReveal<HTMLElement>();
+
   return (
     <main className="min-h-screen relative overflow-hidden">
-      {/* ابرهای متحرک پس‌زمینه */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div
-          className="absolute top-[15%] right-[10%] w-72 h-24 rounded-full bg-sky-400/[0.04] blur-2xl"
-          style={{ animation: "cloudDrift 22s ease-in-out infinite alternate" }}
-        />
-        <div
-          className="absolute top-[45%] left-[5%] w-96 h-28 rounded-full bg-blue-400/[0.04] blur-3xl"
-          style={{ animation: "cloudDriftRev 28s ease-in-out infinite alternate" }}
-        />
-        <div
-          className="absolute bottom-[10%] right-[25%] w-64 h-20 rounded-full bg-indigo-400/[0.04] blur-2xl"
-          style={{ animation: "cloudDrift 34s ease-in-out infinite alternate" }}
-        />
-      </div>
+      {/* پس‌زمینه داینامیک بر اساس وضعیت هوا */}
+      <WeatherEffects condition={currentCondition} />
 
       <Header />
 
@@ -81,20 +81,30 @@ export default function HomePage() {
           <SearchBar onSelect={handleSelect} />
         </div>
 
-        {/* کارت اصلی */}
-        <div className="mt-10">
+        {/* کارت اصلی با transition نرم */}
+        <div className="mt-10" key={transitionKey}>
           <CurrentWeather city={selected} official={official} />
         </div>
 
         {/* نمودار هفتگی */}
         <section id="forecast" ref={forecastRef} className="mt-8">
           {loading ? (
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 h-80 animate-pulse">
-              <div className="h-4 w-40 bg-white/10 rounded mb-6" />
-              <div className="h-48 bg-white/5 rounded-2xl" />
+            // Shimmer loading حرفه‌ای
+            <div className="rounded-3xl border border-white/10 p-6">
+              <div className="shimmer h-4 w-48 rounded mb-6" />
+              <div className="flex gap-2 mb-4">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={i} className="shimmer h-16 flex-1 rounded-xl" />
+                ))}
+              </div>
+              <div className="shimmer h-48 rounded-2xl" />
             </div>
           ) : official?.daily && official.daily.length > 0 ? (
-            <ForecastChart daily={official.daily} cityName={selected.name} />
+            <ForecastChart
+              daily={official.daily}
+              hourly={official.hourly}
+              cityName={selected.name}
+            />
           ) : (
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-500">
               نمودار پیش‌بینی برای این شهر در دسترس نیست — اتصال اینترنت یا API را بررسی کنید.
@@ -102,9 +112,13 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* شهرهای ایران */}
-        <section id="iran" className="mt-14">
-          <div className="flex items-center justify-between mb-5 anim-fade-up">
+        {/* شهرهای ایران با Scroll Reveal */}
+        <section
+          id="iran"
+          ref={iranSection.ref}
+          className={`mt-14 reveal ${iranSection.visible ? "visible" : ""}`}
+        >
+          <div className="flex items-center justify-between mb-5">
             <h3 className="text-lg font-medium text-white">شهرهای ایران</h3>
             <span className="text-xs text-slate-500">{iranCities.length} شهر</span>
           </div>
@@ -115,9 +129,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* شهرهای جهان */}
-        <section id="world" className="mt-14">
-          <div className="flex items-center justify-between mb-5 anim-fade-up">
+        {/* شهرهای جهان با Scroll Reveal */}
+        <section
+          id="world"
+          ref={worldSection.ref}
+          className={`mt-14 reveal ${worldSection.visible ? "visible" : ""}`}
+        >
+          <div className="flex items-center justify-between mb-5">
             <h3 className="text-lg font-medium text-white">شهرهای جهان</h3>
             <span className="text-xs text-slate-500">{worldCities.length} شهر</span>
           </div>

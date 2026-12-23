@@ -1,15 +1,21 @@
-// lib/weatherApi.ts
-// Open-Meteo: رایگان، بدون کلید، داده‌ی رسمی هواشناسی
-// https://open-meteo.com
+// src/lib/weatherApi.ts
+
+export interface HourlyPoint {
+  time: string;      // ISO
+  hourLabel: string; // مثلاً "15:00"
+  temp: number;
+  code: number;
+  humidity: number;
+}
 
 export interface DailyForecast {
-  date: string;      // YYYY-MM-DD
-  dayLabel: string;  // دوشنبه و...
-  code: number;      // کد وضعیت هوا
+  date: string;
+  dayLabel: string;
+  code: number;
   max: number;
   min: number;
-  humidity: number;  // میانگین رطوبت روز
-  wind: number;      // بیشینه باد
+  humidity: number;
+  wind: number;
 }
 
 export interface OfficialWeather {
@@ -20,6 +26,7 @@ export interface OfficialWeather {
   pressure: number;
   code: number;
   daily: DailyForecast[];
+  hourly: HourlyPoint[]; // ← جدید: ۴۸ ساعت آینده
 }
 
 const WEEKDAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
@@ -46,10 +53,11 @@ export async function fetchOfficialWeather(
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure` +
+      `&hourly=temperature_2m,weather_code,relative_humidity_2m` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,wind_speed_10m_max` +
       `&timezone=auto&forecast_days=7`;
 
-    const res = await fetch(url, { next: { revalidate: 1800 } }); // کش نیم‌ساعته
+    const res = await fetch(url, { next: { revalidate: 1800 } });
     if (!res.ok) return null;
     const data = await res.json();
 
@@ -68,6 +76,28 @@ export async function fetchOfficialWeather(
       }
     );
 
+    // ۴۸ ساعت آینده رو به HourlyPoint تبدیل کن
+    const hourly: HourlyPoint[] = [];
+    const times: string[] = data.hourly?.time ?? [];
+    const temps: number[] = data.hourly?.temperature_2m ?? [];
+    const codes: number[] = data.hourly?.weather_code ?? [];
+    const hums: number[] = data.hourly?.relative_humidity_2m ?? [];
+
+    const now = new Date();
+    for (let i = 0; i < times.length; i++) {
+      const t = new Date(times[i]);
+      if (t.getTime() < now.getTime() - 3600_000) continue; // از یک ساعت قبل
+      if (hourly.length >= 48) break;
+      const hh = String(t.getHours()).padStart(2, "0");
+      hourly.push({
+        time: times[i],
+        hourLabel: `${hh}:00`,
+        temp: Math.round(temps[i]),
+        code: codes[i],
+        humidity: Math.round(hums[i] ?? 0),
+      });
+    }
+
     return {
       temp: Math.round(data.current.temperature_2m),
       feelsLike: Math.round(data.current.apparent_temperature),
@@ -76,6 +106,7 @@ export async function fetchOfficialWeather(
       pressure: Math.round(data.current.surface_pressure),
       code: data.current.weather_code,
       daily,
+      hourly,
     };
   } catch {
     return null;

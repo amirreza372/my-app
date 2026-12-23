@@ -58,7 +58,8 @@ export default function CurrentWeather({ city, official }: Props) {
   return (
     <div
       key={city.id}
-      className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.08] to-white/[0.02] backdrop-blur-xl p-8 anim-scale-in shine-card"
+      className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.08]
+       to-white/[0.02] backdrop-blur-xl p-8 anim-scale-in shine-card"style={{ animation: "cityEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1)" }}
     >
       <div className="absolute -top-32 -left-32 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none anim-glow" />
 
